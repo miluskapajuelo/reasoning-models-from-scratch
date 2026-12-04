@@ -1,0 +1,7 @@
+# Model weights (re-downloaded via download_qwen3_small)
+qwen3/*.pth
+
+# Python / Jupyter
+.venv/
+__pycache__/
+.ipynb_checkpoints/
