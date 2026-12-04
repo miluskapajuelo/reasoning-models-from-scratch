@@ -136,14 +136,14 @@ At inference time, the model is simply a **fixed function**.
 
 **Setup:** Qwen3 0.6B base in bfloat16 on an Apple Silicon GPU (MPS), with greedy decoding. The prompt was "Explain large language models in a single sentence." and the model generated about 40 tokens (`max_new_tokens=100`). See [main.ipynb](main.ipynb).
 
-| # | Experiment | Setup | Total latency | Throughput | Why |
-|---|---|---|---|---|---|
-| 1 | Baseline | `generate_text_basic_stream` + `model` | 1.93 s | 21 tokens/s | No cache and no compilation. For a short sequence (~40 tokens), recomputing everything in parallel on the GPU is fast and has little Python overhead. |
-| 2 | KV cache only | `generate_text_basic_stream_cache` + `model` | 3.83 s | 10 tokens/s | In eager (uncompiled) mode, the Python overhead of creating, updating and concatenating cache tensors at every step outweighs the compute it saves on short sequences. |
-| 3 | torch.compile only | `generate_text_basic_stream` + `model_compiled` | 1.02 s (warm) | 34 tokens/s | Compilation fuses operations and removes Python overhead: **1.6x faster** than the baseline. |
-| 4 | KV cache + torch.compile | `generate_text_basic_stream_cache` + `model_compiled` | **0.71 s** (warm) | **58 tokens/s** | The best result. Compilation removes the cache-management overhead, and the cache avoids recomputing earlier tokens: **2.76x** the baseline throughput. |
+| Setup | Latency | Throughput | Key Takeaway |
+|---|---|---|---|
+| Baseline (No cache, uncompiled) | 1.93s | 21 tok/s | Standard starting point |
+| KV Cache only (Uncompiled) | 3.83s | 10 tok/s | Python cache overhead slows down short sequences |
+| torch.compile only (Warmed up) | 1.02s | 34 tok/s | Kernel fusion cuts Python overhead (1.6x faster) |
+| KV Cache + torch.compile (Warmed up) | 0.71s | 58 tok/s | Best result: 2.76x throughput, 63% lower latency |
 
-"Warm" means the model had already been compiled. The first compiled call is slow because compilation happens then: **39.94 s** for experiment 3 and **70.14 s** for experiment 4. The warm numbers are the fastest of the runs after that.
+"Warmed up" means the model had already been compiled. The first compiled call is slow because compilation happens then: **39.94 s** for torch.compile only and **70.14 s** for KV Cache + torch.compile. The warmed-up numbers are the fastest of the runs after that.
 
 **Key takeaways**
 
